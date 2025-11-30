@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Cards (Multi-Temas)</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1e40af;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --warning: #ca8a04;
+            --neutral: #64748b;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --tab-active: #ffffff;
+            --tab-inactive: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 { margin-top: 0; text-align: center; color: #1f2937; margin-bottom: 5px; }
+        
+        .status-badge {
+            text-align: center;
+            font-size: 0.8rem;
+            margin-bottom: 20px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            display: inline-block;
+            align-self: center;
+        }
+        .status-stopped { background: #e2e8f0; color: #64748b; }
+        .status-running { background: #dcfce7; color: #166534; font-weight: bold; }
+
+        /* --- TABS SYSTEM --- */
+        .tabs-wrapper {
+            border-bottom: 2px solid #e5e7eb;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+        }
+
+        .tabs-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+
+        .tab-btn {
+            padding: 8px 16px;
+            background: var(--tab-inactive);
+            border: 1px solid #cbd5e1;
+            border-radius: 6px 6px 0 0;
+            cursor: pointer;
+            font-weight: 500;
+            color: #475569;
+            transition: all 0.2s;
+            position: relative;
+            bottom: -2px;
+        }
+
+        .tab-btn:hover { background: #cbd5e1; }
+
+        .tab-btn.active {
+            background: var(--tab-active);
+            color: var(--primary);
+            border-bottom: 2px solid white;
+            border-top: 3px solid var(--primary);
+            font-weight: bold;
+            z-index: 10;
+        }
+
+        .tab-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 5px;
+        }
+
+        .btn-mini {
+            padding: 5px 10px;
+            font-size: 0.8rem;
+            border-radius: 4px;
+        }
+        
+        /* Area de criação de nova aba (Inline) */
+        .new-tab-form {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            background: #f1f5f9;
+            border-radius: 6px;
+            align-items: center;
+            gap: 5px;
+        }
+        .new-tab-form.visible { display: flex; }
+        .new-tab-form input {
+            padding: 5px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            flex-grow: 1;
+        }
+
+        /* --- MODAL SYSTEM (SUBSTITUI ALERT/CONFIRM) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        .modal-overlay.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+        .modal-title {
+            margin-top: 0;
+            font-size: 1.2rem;
+            color: #1f2937;
+        }
+        .modal-message {
+            color: #4b5563;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+        .modal-actions {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        /* --- SETUP AREA --- */
+        .setup-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .game-running .setup-area { display: none; }
+
+        .time-inputs {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .time-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .time-group label {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-bottom: 2px;
+        }
+
+        .time-inputs input {
+            width: 50px;
+            padding: 8px;
+            text-align: center;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 1.1rem;
+        }
+
+        /* --- BUTTONS --- */
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-full { width: 100%; }
+        .btn-danger { background-color: var(--danger); color: white; }
+        .btn-success { background-color: var(--success); color: white; }
+        .btn-neutral { background-color: var(--neutral); color: white; }
+        .btn-outline-danger { 
+            background: transparent; 
+            border: 1px solid var(--danger); 
+            color: var(--danger);
+            margin-top: 10px;
+            width: 100%;
+        }
+        .btn-outline-danger:hover { background: #fee2e2; }
+
+        /* --- TIMER --- */
+        .timer-container {
+            position: relative;
+            text-align: center;
+            margin: 10px 0 20px 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .timer-display {
+            font-size: 3rem;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            color: #333;
+            min-width: 220px;
+            visibility: visible; 
+        }
+
+        .timer-display.hidden-timer {
+            visibility: hidden;
+        }
+        
+        .toggle-btn {
+            background: none;
+            border: 1px solid #ccc;
+            color: #666;
+            font-size: 1.2rem;
+            padding: 5px 10px;
+        }
+
+        /* --- GAME CONTROL AREA --- */
+        .game-controls { display: none; text-align: center; margin-bottom: 20px; }
+        .game-running .game-controls { display: block; }
+
+        /* --- INPUT AREA --- */
+        .input-area {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+
+        /* --- CARD LIST --- */
+        #cardList {
+            list-style: none;
+            padding: 0;
+            margin-top: 0;
+            min-height: 50px;
+            border: 2px dashed #e5e7eb;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: grab;
+            transition: transform 0.2s, box-shadow 0.2s;
+            user-select: none;
+        }
+
+        .card:active { cursor: grabbing; }
+        .card.dragging { opacity: 0.5; border: 2px dashed #999; }
+        
+        .card.unconfirmed {
+            border: 2px solid var(--warning);
+            background-color: #fffbeb;
+        }
+
+        .card.confirmed {
+            border-left: 4px solid var(--primary);
+        }
+
+        .card-content { 
+            flex-grow: 1; 
+            margin-right: 10px; 
+            word-break: break-word;
+        }
+        
+        .card-actions { display: flex; gap: 5px; }
+
+        .info-msg {
+            text-align: center;
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        @keyframes pulse-green {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); background-color: var(--success); }
+            100% { transform: scale(1); }
+        }
+        .copied-anim {
+            animation: pulse-green 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="app">
+        <h1>Gerenciador de Temas</h1>
+        <div id="statusBadge" class="status-badge status-stopped">Status: Parado</div>
+
+        <!-- AREA DE ABAS -->
+        <div class="tabs-wrapper">
+            <div class="tabs-container" id="tabsContainer">
+                <!-- Abas serão geradas via JS -->
+            </div>
+            
+            <div class="tab-controls">
+                <button class="btn-success btn-mini" onclick="toggleNewTabForm()">+ Novo Tema</button>
+                <button class="btn-danger btn-mini" onclick="handleDeleteTabClick()">Excluir Atual</button>
+            </div>
+
+            <!-- FORMULARIO DE NOVA ABA (Inline) -->
+            <div class="new-tab-form" id="newTabForm">
+                <input type="text" id="newTabName" placeholder="Nome do tema (ex: Design, Marketing)">
+                <button class="btn-success btn-mini" onclick="confirmNewTab()">Criar</button>
+                <button class="btn-neutral btn-mini" onclick="toggleNewTabForm()">Cancelar</button>
+            </div>
+        </div>
+
+        <hr style="width: 100%; border: 0; border-top: 1px solid #eee; margin: 15px 0;">
+
+        <!-- TIMER E CONFIG -->
+        <div class="setup-area" id="setupArea">
+            <div class="time-inputs">
+                <div class="time-group">
+                    <label>Horas</label>
+                    <input type="number" id="hInput" placeholder="00" min="0" value="0">
+                </div>
+                <span>:</span>
+                <div class="time-group">
+                    <label>Min</label>
+                    <input type="number" id="mInput" placeholder="00" min="0" value="0">
+                </div>
+                <span>:</span>
+                <div class="time-group">
+                    <label>Seg</label>
+                    <input type="number" id="sInput" placeholder="00" min="0" value="30">
+                </div>
+            </div>
+            <button class="btn-primary btn-full" onclick="startNewGame()">Iniciar Sessão neste Tema</button>
+            <div id="lastRoundInfo" style="display:none;" class="info-msg">
+                Sessão anterior encerrada.
+            </div>
+        </div>
+
+        <div class="timer-container">
+            <div class="timer-display" id="timerDisplay">00:00:00</div>
+            <button class="toggle-btn" id="toggleBtn" onclick="toggleTimerVisibility()" title="Mostrar/Esconder Timer">
+                👁️
+            </button>
+        </div>
+
+        <!-- CONTROLES DO JOGO (Só aparecem quando timer roda) -->
+        <div class="game-controls" id="gameControls">
+            <p class="info-msg" style="color: var(--primary);">Sessão em andamento...</p>
+            <button class="btn-outline-danger" onclick="manualEndGame()">
+                🛑 Encerrar Sessão Agora
+            </button>
+        </div>
+
+        <!-- INPUT SEMPRE VISIVEL -->
+        <div class="input-area">
+            <input type="text" id="newCardInput" placeholder="Novo card..." style="flex-grow: 1; padding: 10px; border-radius: 6px; border: 1px solid #ccc;">
+            <button class="btn-success" onclick="handleAddCard()">Adicionar</button>
+        </div>
+        <p class="info-msg" id="dragTip" style="font-size: 0.8rem; margin-bottom: 10px;">
+            Você pode adicionar cards a qualquer momento.
+        </p>
+
+        <ul id="cardList"></ul>
+    </div>
+
+    <!-- ELEMENTOS DO MODAL CUSTOMIZADO -->
+    <div id="modalOverlay" class="modal-overlay">
+        <div class="modal-content">
+            <h3 id="modalTitle" class="modal-title">Título</h3>
+            <p id="modalMessage" class="modal-message">Mensagem aqui</p>
+            <div class="modal-actions" id="modalActions">
+                <!-- Botões injetados via JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTES ---
+        const LS_KEY_TABS = 'app_tabs_list';       
+        const LS_KEY_ACTIVE_TAB = 'app_active_tab'; 
+        const LS_KEY_PREFS = 'user_prefs';         
+
+        // --- DOM ---
+        const app = document.getElementById('app');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const setupArea = document.getElementById('setupArea');
+        const lastRoundInfo = document.getElementById('lastRoundInfo');
+        const cardList = document.getElementById('cardList');
+        const newCardInput = document.getElementById('newCardInput');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const tabsContainer = document.getElementById('tabsContainer');
+        const newTabForm = document.getElementById('newTabForm');
+        const newTabNameInput = document.getElementById('newTabName');
+        const statusBadge = document.getElementById('statusBadge');
+        
+        // Modal elements
+        const modalOverlay = document.getElementById('modalOverlay');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalMessage = document.getElementById('modalMessage');
+        const modalActions = document.getElementById('modalActions');
+
+        const inputs = {
+            h: document.getElementById('hInput'),
+            m: document.getElementById('mInput'),
+            s: document.getElementById('sInput')
+        };
+
+        // --- VARIÁVEIS GLOBAIS ---
+        let tabs = [];
+        let activeTabId = null;
+        
+        let state = {
+            isRunning: false,
+            startTime: null,
+            endTime: null,
+            totalDuration: 0,
+            cards: [],
+            hasTriggeredRule: false
+        };
+        
+        let timerInterval = null;
+
+        // --- SISTEMA DE MODAL (Alert/Confirm Replacement) ---
+        function showModal(title, message, actions = []) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            modalActions.innerHTML = '';
+            
+            if (actions.length === 0) {
+                // Default OK button
+                const btn = document.createElement('button');
+                btn.className = 'btn-primary';
+                btn.textContent = 'OK';
+                btn.onclick = closeModal;
+                modalActions.appendChild(btn);
+            } else {
+                actions.forEach(action => {
+                    const btn = document.createElement('button');
+                    btn.className = action.className || 'btn-neutral';
+                    btn.textContent = action.text;
+                    btn.onclick = action.onClick;
+                    modalActions.appendChild(btn);
+                });
+            }
+            
+            modalOverlay.classList.add('visible');
+        }
+
+        function closeModal() {
+            modalOverlay.classList.remove('visible');
+        }
+
+        function showWarning(msg) {
+            showModal('Atenção', msg);
+        }
+
+        // --- INICIALIZAÇÃO ---
+        window.onload = () => {
+            try {
+                loadTabs();
+                loadPreferences();
+                
+                if (!tabs || tabs.length === 0) {
+                    createTab('Geral', false);
+                }
+                
+                const savedTabId = localStorage.getItem(LS_KEY_ACTIVE_TAB);
+                if (savedTabId && tabs.find(t => t.id === savedTabId)) {
+                    switchTab(savedTabId);
+                } else {
+                    switchTab(tabs[0].id);
+                }
+            } catch (e) {
+                console.error("Erro na inicialização", e);
+                if(tabs.length === 0) createTab('Geral', true);
+            }
+        };
+
+        // --- SISTEMA DE ABAS ---
+
+        function loadTabs() {
+            const stored = localStorage.getItem(LS_KEY_TABS);
+            tabs = stored ? JSON.parse(stored) : [];
+        }
+
+        function saveTabsList() {
+            localStorage.setItem(LS_KEY_TABS, JSON.stringify(tabs));
+        }
+
+        function toggleNewTabForm() {
+            if (state.isRunning) {
+                showWarning("Você deve encerrar a sessão atual antes de criar um novo tema.");
+                return;
+            }
+            newTabForm.classList.toggle('visible');
+            if(newTabForm.classList.contains('visible')) {
+                newTabNameInput.focus();
+            }
+        }
+
+        function confirmNewTab() {
+            if (state.isRunning) {
+                showWarning("Você deve encerrar a sessão atual antes de criar um novo tema.");
+                return;
+            }
+            
+            const name = newTabNameInput.value.trim();
+            if (!name) {
+                showWarning("Por favor, digite um nome para o tema.");
+                return;
+            }
+            
+            createTab(name);
+            newTabNameInput.value = '';
+            newTabForm.classList.remove('visible');
+        }
+
+        function createTab(name, switchToIt = true) {
+            const newTab = {
+                id: 'tab_' + Date.now(),
+                name: name
+            };
+            tabs.push(newTab);
+            saveTabsList();
+            renderTabs();
+            if (switchToIt) switchTab(newTab.id);
+        }
+
+        function handleDeleteTabClick() {
+            if (state.isRunning) {
+                showWarning("Você deve encerrar a sessão atual antes de excluir o tema.");
+                return;
+            }
+
+            if (tabs.length <= 1) {
+                showWarning("Você não pode excluir a única aba existente.");
+                return;
+            }
+
+            // Abre modal de confirmação
+            showModal(
+                'Excluir Tema', 
+                `Tem certeza que deseja excluir o tema "${getCurrentTabName()}" e todos os seus cards? Esta ação não pode ser desfeita.`,
+                [
+                    { text: 'Cancelar', className: 'btn-neutral', onClick: closeModal },
+                    { text: 'Excluir', className: 'btn-danger', onClick: () => {
+                        performDeleteTab();
+                        closeModal();
+                    }}
+                ]
+            );
+        }
+
+        function performDeleteTab() {
+            localStorage.removeItem(getStorageKeyForTab(activeTabId));
+            tabs = tabs.filter(t => t.id !== activeTabId);
+            saveTabsList();
+            switchTab(tabs[0].id);
+        }
+
+        function switchTab(id) {
+            if (id === activeTabId) return;
+
+            if (state.isRunning) {
+                showWarning("Você deve encerrar a sessão atual antes de trocar de tema.");
+                return;
+            }
+
+            if (activeTabId) {
+                saveGameState(); 
+            }
+
+            clearInterval(timerInterval);
+
+            activeTabId = id;
+            localStorage.setItem(LS_KEY_ACTIVE_TAB, activeTabId);
+
+            restoreGameState();
+
+            renderTabs();
+            updateUIState();
+            renderCards();
+        }
+
+        function getCurrentTabName() {
+            const t = tabs.find(x => x.id === activeTabId);
+            return t ? t.name : '';
+        }
+
+        function renderTabs() {
+            tabsContainer.innerHTML = '';
+            tabs.forEach(tab => {
+                const btn = document.createElement('div');
+                btn.className = `tab-btn ${tab.id === activeTabId ? 'active' : ''}`;
+                btn.textContent = tab.name;
+                btn.onclick = () => switchTab(tab.id);
+                tabsContainer.appendChild(btn);
+            });
+        }
+
+        // --- GERENCIAMENTO DE ESTADO ---
+
+        function getStorageKeyForTab(tabId) {
+            return `theme_data_${tabId}`;
+        }
+
+        function saveGameState() {
+            if (!activeTabId) return;
+            localStorage.setItem(getStorageKeyForTab(activeTabId), JSON.stringify(state));
+        }
+
+        function restoreGameState() {
+            if (!activeTabId) return;
+            const saved = localStorage.getItem(getStorageKeyForTab(activeTabId));
+            
+            if (saved) {
+                state = JSON.parse(saved);
+                
+                if (state.isRunning) {
+                    const now = Date.now();
+                    if (now >= state.endTime) {
+                        state.isRunning = false; 
+                        saveGameState();
+                        // Delay para garantir que UI carregou antes do modal
+                        setTimeout(() => showWarning("O tempo acabou enquanto você estava fora!"), 500);
+                    } else {
+                        startLoop();
+                    }
+                }
+            } else {
+                state = {
+                    isRunning: false,
+                    startTime: null,
+                    endTime: null,
+                    totalDuration: 0,
+                    cards: [],
+                    hasTriggeredRule: false
+                };
+            }
+        }
+
+        // --- LÓGICA DO TIMER ---
+
+        function startNewGame() {
+            const seconds = getSecondsFromInputs();
+            if (seconds <= 0) {
+                showWarning("Defina um tempo válido para iniciar.");
+                return;
+            }
+
+            const now = Date.now();
+            
+            state.isRunning = true;
+            state.startTime = now;
+            state.endTime = now + (seconds * 1000);
+            state.totalDuration = seconds;
+            state.hasTriggeredRule = false;
+
+            savePreferences();
+            updateUIState();
+            saveGameState();
+            startLoop();
+        }
+
+        function startLoop() {
+            clearInterval(timerInterval);
+            updateTimerDisplay(); 
+
+            timerInterval = setInterval(() => {
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            if (!state.isRunning) {
+                timerDisplay.textContent = "00:00:00";
+                return;
+            }
+
+            const now = Date.now();
+            const remainingMs = state.endTime - now;
+
+            timerDisplay.textContent = formatTime(Math.ceil(remainingMs / 1000));
+
+            const elapsed = (state.totalDuration * 1000) - remainingMs;
+            const progress = elapsed / (state.totalDuration * 1000);
+
+            if (!state.hasTriggeredRule && progress >= 0.37) {
+                state.hasTriggeredRule = true;
+                saveGameState();
+            }
+
+            if (remainingMs <= 0) {
+                endGame("O tempo acabou!");
+            }
+        }
+
+        function manualEndGame() {
+            // Modal para confirmar encerramento manual
+             showModal(
+                'Encerrar Sessão', 
+                'Deseja realmente encerrar a sessão agora?',
+                [
+                    { text: 'Cancelar', className: 'btn-neutral', onClick: closeModal },
+                    { text: 'Encerrar', className: 'btn-danger', onClick: () => {
+                        closeModal();
+                        endGame("Sessão encerrada manualmente.");
+                    }}
+                ]
+            );
+        }
+
+        function endGame(reason, save = true) {
+            clearInterval(timerInterval);
+            state.isRunning = false;
+            state.endTime = Date.now();
+            
+            try {
+                if (state.cards && Array.isArray(state.cards)) {
+                    state.cards.forEach(c => {
+                        if(!c.confirmed) {
+                            c.confirmed = true;
+                            c.wasDraft = true;
+                        }
+                    });
+                }
+                if(save) saveGameState();
+            } catch (e) {
+                console.error("Erro ao salvar", e);
+            }
+            
+            updateUIState();
+            renderCards();
+            setTimeout(() => { 
+                if(reason) showModal("Fim da Sessão", reason); 
+            }, 100);
+        }
+
+        // --- CARDS (CRUD) ---
+
+        function handleAddCard() {
+            const text = newCardInput.value.trim();
+            if (!text) return;
+
+            const isDraft = state.isRunning;
+
+            const newCard = {
+                id: Date.now().toString(),
+                text: text,
+                confirmed: !isDraft, 
+                wasDraft: false
+            };
+
+            state.cards.push(newCard);
+            newCardInput.value = '';
+            
+            renderCards();
+            saveGameState();
+        }
+
+        function confirmCardAction(id) {
+            const index = state.cards.findIndex(c => c.id === id);
+            if (index === -1) return;
+
+            if (state.isRunning && state.hasTriggeredRule && index === 0) {
+                state.cards[index].confirmed = true;
+                saveGameState();
+                renderCards();
+                setTimeout(() => {
+                    endGame("REGRA OCULTA DOS 37%!\nVocê confirmou o primeiro card após 37% do tempo.");
+                }, 50);
+                return;
+            }
+
+            state.cards[index].confirmed = true;
+            saveGameState();
+            renderCards();
+        }
+
+        function removeCardAction(id) {
+            const card = state.cards.find(c => c.id === id);
+            if (!card) return;
+            
+            if (state.isRunning && card.confirmed) return; 
+
+            state.cards = state.cards.filter(c => c.id !== id);
+            saveGameState();
+            renderCards();
+        }
+
+        function copyCardText(text, btn) {
+            navigator.clipboard.writeText(text).then(() => {
+                const originalContent = btn.innerHTML;
+                btn.innerHTML = '✅';
+                btn.classList.add('copied-anim');
+                setTimeout(() => {
+                    btn.innerHTML = originalContent;
+                    btn.classList.remove('copied-anim');
+                }, 1000);
+            }).catch(err => {
+                console.error(err);
+                showWarning("Erro ao copiar para área de transferência.");
+            });
+        }
+
+        // --- UI GERAL ---
+
+        function renderCards() {
+            cardList.innerHTML = '';
+            if (!state.cards) state.cards = []; 
+
+            state.cards.forEach((card, index) => {
+                const li = document.createElement('li');
+                let classes = 'card';
+                if (!card.confirmed) classes += ' unconfirmed';
+                else classes += ' confirmed';
+                
+                if (card.wasDraft) li.style.opacity = '0.9'; 
+                
+                li.className = classes;
+                li.draggable = true;
+                li.dataset.id = card.id;
+
+                let actionsHtml = '';
+                actionsHtml += `<button class="btn-neutral" title="Copiar" onclick="copyCardText('${card.text.replace(/'/g, "\\'")}', this)">📋</button>`;
+
+                if (state.isRunning) {
+                    if (!card.confirmed) {
+                        actionsHtml += `<button class="btn-success confirm-btn" onclick="confirmCardAction('${card.id}')">✔</button>`;
+                        actionsHtml += `<button class="btn-danger" onclick="removeCardAction('${card.id}')">X</button>`;
+                    }
+                } else {
+                    actionsHtml += `<button class="btn-danger delete-btn" onclick="removeCardAction('${card.id}')">X</button>`;
+                }
+
+                li.innerHTML = `
+                    <span class="card-content">${card.text}</span>
+                    <div class="card-actions">${actionsHtml}</div>
+                `;
+
+                addDragEvents(li);
+                cardList.appendChild(li);
+            });
+        }
+
+        function updateUIState() {
+            const isHidden = JSON.parse(localStorage.getItem(LS_KEY_PREFS) || '{}').isHidden;
+            
+            if (state.isRunning) {
+                app.classList.add('game-running');
+                statusBadge.textContent = "Status: Sessão em Andamento";
+                statusBadge.className = "status-badge status-running";
+                
+                if(isHidden) timerDisplay.classList.add('hidden-timer');
+                else timerDisplay.classList.remove('hidden-timer');
+            } else {
+                app.classList.remove('game-running');
+                statusBadge.textContent = "Status: Parado";
+                statusBadge.className = "status-badge status-stopped";
+                
+                timerDisplay.textContent = "00:00:00";
+                
+                if(newTabForm.classList.contains('visible') && state.isRunning) {
+                    newTabForm.classList.remove('visible');
+                }
+            }
+            updateToggleIcon();
+        }
+
+        // --- DRAG AND DROP ---
+        let dragSrcEl = null;
+
+        function addDragEvents(item) {
+            item.addEventListener('dragstart', function(e) {
+                dragSrcEl = this;
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/html', this.innerHTML);
+                this.classList.add('dragging');
+            });
+            
+            item.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const list = document.getElementById('cardList');
+                const afterElement = getDragAfterElement(list, e.clientY);
+                if (afterElement == null) list.appendChild(dragSrcEl);
+                else list.insertBefore(dragSrcEl, afterElement);
+            });
+
+            item.addEventListener('drop', e => e.stopPropagation());
+            
+            item.addEventListener('dragend', function() {
+                this.classList.remove('dragging');
+                const newOrder = [];
+                document.querySelectorAll('#cardList li').forEach(li => {
+                    const id = li.dataset.id;
+                    const cardObj = state.cards.find(c => c.id === id);
+                    if(cardObj) newOrder.push(cardObj);
+                });
+                state.cards = newOrder;
+                saveGameState();
+            });
+        }
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.card:not(.dragging)')];
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        // --- HELPERS ---
+        function savePreferences() {
+            const prefs = {
+                h: inputs.h.value,
+                m: inputs.m.value,
+                s: inputs.s.value,
+                isHidden: timerDisplay.classList.contains('hidden-timer')
+            };
+            localStorage.setItem(LS_KEY_PREFS, JSON.stringify(prefs));
+        }
+
+        function loadPreferences() {
+            const prefs = JSON.parse(localStorage.getItem(LS_KEY_PREFS) || '{}');
+            inputs.h.value = prefs.h || 0;
+            inputs.m.value = prefs.m || 0;
+            inputs.s.value = prefs.s || 30;
+            if(prefs.isHidden) timerDisplay.classList.add('hidden-timer');
+            else timerDisplay.classList.remove('hidden-timer');
+            updateToggleIcon();
+        }
+
+        function toggleTimerVisibility() {
+            timerDisplay.classList.toggle('hidden-timer');
+            savePreferences();
+            updateToggleIcon();
+        }
+
+        function updateToggleIcon() {
+            const isHidden = timerDisplay.classList.contains('hidden-timer');
+            toggleBtn.textContent = isHidden ? '❌' : '👁️';
+        }
+
+        function getSecondsFromInputs() {
+            return (parseInt(inputs.h.value)||0)*3600 + (parseInt(inputs.m.value)||0)*60 + (parseInt(inputs.s.value)||0);
+        }
+
+        function formatTime(seconds) {
+            if(seconds < 0) seconds = 0;
+            const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+            const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+    </script>
+</body>
+</html>
